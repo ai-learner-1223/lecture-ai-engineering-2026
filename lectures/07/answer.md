@@ -75,7 +75,7 @@
 
 ## 宿題
 
-- どこまで進んだか：実装
+- どこまで進んだか：発展1
 - やったこと：演習の STEP 5 までを終え、動作・公開範囲・構成を確かめ、推論の月額を試算した。
 - 基礎の記録：
   - 動作：2026-12-01 10:08（UTC）に「富山の名物」を 1 回質問した。モデルは `us.amazon.nova-lite-v1:0`、入力 8 トークン・出力 261 トークン、実行時間は 3956 ms（課金 4301 ms、初回のため Init Duration 344 ms を含む）、メモリは 128 MB 中 90 MB だった。
@@ -130,14 +130,31 @@ Plan: 0 to add, 1 to change, 0 to destroy.
 
 ### 発展1 の記録
 
-<!-- 発展1 まで進んだら書きます。API キーは書きません。 -->
-
-- 接続先と、使ったモデル：
+- 接続先と、使ったモデル：Gemini API（`generativelanguage.googleapis.com`）、`gemini-3.5-flash-lite`
 - API の仕様（認証・リクエストとレスポンスの形）：
-- API キーの渡し方：
+  - 認証：Bedrock は Lambda の実行ロール（IAM）だが、Gemini はヘッダー `x-goog-api-key` に API キーを付ける。
+  - リクエスト：`POST .../v1beta/models/<モデル>:generateContent`。会話は `contents`、本文は `parts: [{"text": ...}]`。役割は `user`・`model` で、画面とやりとりする履歴の `assistant` は、Gemini に送るときだけ `model` に変えた。生成の設定は `generationConfig`（`maxOutputTokens` 512、`temperature` 0.7、`topP` 0.9）にした。
+  - レスポンス：回答は `candidates[0].content.parts[].text`、トークン数は `usageMetadata`（`promptTokenCount`・`candidatesTokenCount`）。Bedrock の `output.message.content[0].text`・`usage` とは形が違う。`parts` には `thoughtSignature` も入るので、`text` だけを取り出した。
+  - 先に Codespaces から `curl` で 1 リクエストを送り、入力 8・出力 108 トークンで `finishReason: STOP` になることを確かめてから、Lambda に組み込んだ。
+  - 呼び出しは標準ライブラリの `urllib.request` で書き、`MODEL_ID` が `gemini` で始まるときだけ Gemini を呼ぶようにした。
+- API キーの渡し方：Codespaces secret の `GEMINI_API_KEY` を、AWS CLI で Secrets Manager（`simplechat/gemini-api-key`）に保存した。Terraform では `data "aws_secretsmanager_secret"` で名前から ARN を探し、Lambda の実行ロールにそのシークレットだけの `secretsmanager:GetSecretValue` を付け、環境変数には ARN だけを渡した。キーの値はコード・Git・state・環境変数のどこにも入れていない。plan は `Plan: 0 to add, 2 to change, 0 to destroy.`（IAM ポリシーと Lambda の更新）だった。
 - 観測した失敗と、その原因・修正の根拠：
-- 動作の結果（Lambda のログなど）：
-- 元に戻した結果（発展2 に進む場合。plan の最後の行と、ログの `Using model:`）：
+  - 1 回目の質問で画面に 500 が出た。ログは `Error: Gemini API HTTP 503` で、実行時間は 9221 ms だった。
+  - `Using model: gemini-3.5-flash-lite` が出ており、Secrets Manager からキーを読んで Gemini まで届いていた。権限・キー・URL は合っていて、503 は Gemini 側の一時的な混雑と判断した。
+  - コードは変えず、少し時間をおいて送り直したところ、回答が返った。
+  - 一時的な失敗でも画面には 500 しか出ないので、原因はログで見るしかない。待ち時間が長い（約 9 秒）ので、再試行を入れる場合は Lambda のタイムアウト（30 秒）と API Gateway の上限（29 秒）に収まるようにする必要がある。
+- 動作の結果（Lambda のログなど）：送り直した質問は、入力 8・出力 180 トークン、`finishReason: STOP`、実行時間 1025 ms だった。回答は「白えび」で、内容に大きな誤りは見当たらなかった。Gemini の回答は Markdown（`**太字**`）で返るが、画面は Markdown を変換しないので `**` がそのまま表示された。`thoughtSignature` の値は長いので省略した。
+
+```text
+2026-12-01T11:25:16.191000+00:00 2026/12/01/[$LATEST]7459b2320d2649a799b18e92955e1b3e Using model: gemini-3.5-flash-lite
+2026-12-01T11:25:23.616000+00:00 2026/12/01/[$LATEST]7459b2320d2649a799b18e92955e1b3e Error: Gemini API HTTP 503: {
+2026-12-01T11:25:23.631000+00:00 2026/12/01/[$LATEST]7459b2320d2649a799b18e92955e1b3e REPORT RequestId: 139daed7-d7ba-4b64-b35d-8710db977a1f	Duration: 9221.43 ms	Billed Duration: 9584 ms	Memory Size: 128 MB	Max Memory Used: 92 MB	Init Duration: 362.41 ms
+2026-12-01T11:27:53.686000+00:00 2026/12/01/[$LATEST]7459b2320d2649a799b18e92955e1b3e Using model: gemini-3.5-flash-lite
+2026-12-01T11:27:54.694000+00:00 2026/12/01/[$LATEST]7459b2320d2649a799b18e92955e1b3e Gemini response: {"candidates": [{"content": {"parts": [{"text": "富山の代表的な名物はたくさんありますが、一番のおすすめは**「白えび（しろえび）」**です！\n\n富山湾は「天然の生け簀」と呼ばれており、そこでしかまとまった漁獲高がないため**「富山湾の宝石」**とも称されています。\n\nおすすめの食べ方は以下の通りです：\n*   **白えびのお刺身**：上品な甘みととろけるような食感が絶品です。\n*   **白えびの唐揚げ**：サクサクとした香ばしさが楽しめ、お酒のおつまみにも最高です。\n*   **白えび丼**：ご飯の上に透き通るような白えびが敷き詰められた、贅沢な一杯です。\n\n富山に行かれた際は、ぜひ本場の味を味わってみてください！", "thoughtSignature": "（省略）"}], "role": "model"}, "finishReason": "STOP", "index": 0}], "usageMetadata": {"promptTokenCount": 8, "candidatesTokenCount": 180, "totalTokenCount": 188, "promptTokensDetails": [{"modality": "TEXT", "tokenCount": 8}], "serviceTier": "standard"}, "modelVersion": "gemini-3.5-flash-lite", "responseId": "Oa8Oa53VMqqv5NoPmInj8Qg"}
+2026-12-01T11:27:54.711000+00:00 2026/12/01/[$LATEST]7459b2320d2649a799b18e92955e1b3e REPORT RequestId: d66e12a6-29a0-47ce-892d-ba4a7833823b	Duration: 1025.39 ms	Billed Duration: 1026 ms	Memory Size: 128 MB	Max Memory Used: 92 MB
+```
+
+- 元に戻した結果：`git restore simplechat/lambda/index.py simplechat/terraform/lambda.tf` でコードを戻し、`terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` に書き戻した。plan は `Plan: 0 to add, 2 to change, 0 to destroy.`（Secrets Manager の権限と `GEMINI_SECRET_ARN` が外れ、`MODEL_ID` が戻る）で、apply した。その後に質問すると回答が返り、ログの `Using model:` は `us.amazon.nova-lite-v1:0` だった。シークレットは片付けのときに削除する。
 
 ### 発展2 の記録
 
