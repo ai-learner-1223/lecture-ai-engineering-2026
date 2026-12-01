@@ -75,7 +75,7 @@
 
 ## 宿題
 
-- どこまで進んだか：基礎
+- どこまで進んだか：実装
 - やったこと：演習の STEP 5 までを終え、動作・公開範囲・構成を確かめ、推論の月額を試算した。
 - 基礎の記録：
   - 動作：2026-12-01 10:08（UTC）に「富山の名物」を 1 回質問した。モデルは `us.amazon.nova-lite-v1:0`、入力 8 トークン・出力 261 トークン、実行時間は 3956 ms（課金 4301 ms、初回のため Init Duration 344 ms を含む）、メモリは 128 MB 中 90 MB だった。
@@ -105,12 +105,28 @@
 
 ### 実装 の記録
 
-<!-- 実装まで進んだら書きます。 -->
+- 変更したところと理由：`terraform.tfvars` の `model_id` を `us.amazon.nova-lite-v1:0` から `us.amazon.nova-micro-v1:0` に変えた。より小さく安いモデルにしたとき、速さと回答の質がどう変わるかを見るため。
+- plan の差分（最後の行と、変わるリソース）：`Plan: 0 to add, 1 to change, 0 to destroy.` 変わるのは `aws_lambda_function.chat` の環境変数 `MODEL_ID` だけ（update in-place）で、出力の `model_id` も同じく変わった。削除や置き換えはなかった。
 
-- 変更したところと理由：
-- plan の差分（最後の行と、変わるリソース）：
-- 変更の前後の結果（同じ質問での違い）：
-- 戻し方と、戻した結果：
+```text
+  # aws_lambda_function.chat will be updated in-place
+  ~ resource "aws_lambda_function" "chat" {
+      ~ environment {
+          ~ variables = {
+              ~ "MODEL_ID"                = "us.amazon.nova-lite-v1:0" -> "us.amazon.nova-micro-v1:0"
+                # (1 unchanged element hidden)
+            }
+        }
+    }
+Plan: 0 to add, 1 to change, 0 to destroy.
+```
+
+- 変更の前後の結果（同じ質問「富山の名物を1つ教えて」、会話をクリアしてから送信）：
+  - Nova Lite：入力 8・出力 261 トークン、実行時間 3956 ms（初回で Init Duration 344 ms が別にかかった）。「富山ブラックラーメン」を挙げたが、スープに「トマトやバター」を使うなど誤りを含んでいた。
+  - Nova Micro：入力 9・出力 164 トークン、実行時間 1012 ms。「とやまラーメン」「1958 年創業の富山ラーメン本店」と、確かめられない名前と年を断定して答えた。
+  - Micro は速く、回答も短かったが、作り話がより具体的になった。
+  - 1 回目は会話をクリアする前に送ってしまい、前の質問と回答が履歴として入り、入力が 282 トークンになった。比較のため、クリアしてから送り直した。
+- 戻し方と、戻した結果：`terraform.tfvars` は Git に入っていないため、`model_id` を手で `us.amazon.nova-lite-v1:0` に書き戻し、plan（`0 to add, 1 to change, 0 to destroy`）を確かめてから apply した。その後の `terraform plan` は `No changes.` で、`terraform output model_id` が `us.amazon.nova-lite-v1:0` に戻ったことを確かめた。
 
 ### 発展1 の記録
 
