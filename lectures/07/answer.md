@@ -2,25 +2,76 @@
 
 ## 演習
 
-<!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
-
-- STEP 3 の plan の最後の行：
-- STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
+- STEP 3 の plan の最後の行：`Plan: 36 to add, 0 to change, 0 to destroy.`
+- STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+
+      + logging_config (known after apply)
+
+      + tracing_config (known after apply)
+    }
 ```
 
-- STEP 4 の apply の最後の行：
-- STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
-- STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
+- STEP 4 の apply の最後の行：apply の実行中に Codespace が停止し、最後の行は画面で確認できなかった。再開後に `terraform plan` を実行すると `No changes. Your infrastructure matches the configuration.` となり、36 個のリソースがすべて作成済みであることを確認した。
+- STEP 4 の `cloudfront_distribution_id`：E1HQL97QZWITIF
+- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：`HTTP/2 401`
+- STEP 5 の Lambda のログ：
 
 ```text
-
+2026-12-01T10:08:22.609000+00:00 2026/12/01/[$LATEST]df8c0f3e65fa4a42b6f3d69048e22877 Using model: us.amazon.nova-lite-v1:0
+2026-12-01T10:08:24.769000+00:00 2026/12/01/[$LATEST]df8c0f3e65fa4a42b6f3d69048e22877 Bedrock response: {"output": {"message": {"content": [{"text": "富山県は、海産物や山の幸に恵まれた地域で、さまざまな名物料理があります。その中でも特に有名なのが「富山ブラックラーメン」です。\n\n### 富山ブラックラーメン\n富山ブラックラーメンは、その濃厚なブラックソースが特徴的なラーメンです。ソースは、醤油ベースで、動物系と植物系のスープをブレンドし、トマトやバター、ニンニクなどの独特の調味料で仕上げています。スープは非常に深い色をしており、その見た目もインパクトがあります。\n\n- **特徴**:\n  - 濃厚なブラックソース\n  - 独特の風味\n  - 太めのストレート麺\n\n富山ブラックラーメンは、ラーメン好きの間で非常に人気があり、全国各地のラーメン店でも富山ブラックをアレンジしたメニューを見かけることがあります。\n\n他にも、富山には「越中とやま牛」を使った焼肉や、「いちご」を使ったスイーツなど、様々な名物がありますが、富山ブラックラーメンは特に知名度の高い名物料理の一つです。"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 8, "outputTokens": 261, "totalTokens": 269, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-01T10:08:24.789000+00:00 2026/12/01/[$LATEST]df8c0f3e65fa4a42b6f3d69048e22877 REPORT RequestId: c779b8c0-13da-4ab3-adf9-ef425bb0e3ae	Duration: 3956.18 ms	Billed Duration: 4301 ms	Memory Size: 128 MB	Max Memory Used: 90 MB	Init Duration: 343.96 ms
 ```
 
 - 気づき・疑問：
+  - 招待メール（仮パスワード）が届かなかった。ログイン画面の「Reset Password」は、まだ一度もログインしていないユーザーには使えなかった。そこで `aws cognito-idp admin-set-user-password --permanent` でパスワードを設定してログインした。
+  - ログインせずに呼んだ `curl` は API Gateway で 401 になり、Lambda のログには何も残らなかった。認証の確認は Lambda に届く前に済んでいる。
+  - 1 回の質問で、入力 8 トークン・出力 261 トークン、実行時間は約 4.0 秒（初回の起動 Init Duration 約 0.34 秒を含む）、メモリは 128 MB 中 90 MB だった。実行時間の大半は回答の生成待ちと考えられる。
+  - STEP 1 の `converse` は自分のアカウントの Bedrock で成功した。
+  - Nova Lite の回答にはもっともらしい誤りが含まれていた。
 
 ## 宿題
 
