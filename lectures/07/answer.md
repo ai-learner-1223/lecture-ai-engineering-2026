@@ -75,13 +75,33 @@
 
 ## 宿題
 
-<!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
-
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
-- 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
-- AI ツールを使った箇所と、自分で確かめた範囲：
+- どこまで進んだか：基礎
+- やったこと：演習の STEP 5 までを終え、動作・公開範囲・構成を確かめ、推論の月額を試算した。
+- 基礎の記録：
+  - 動作：2026-12-01 10:08（UTC）に「富山の名物」を 1 回質問した。モデルは `us.amazon.nova-lite-v1:0`、入力 8 トークン・出力 261 トークン、実行時間は 3956 ms（課金 4301 ms、初回のため Init Duration 344 ms を含む）、メモリは 128 MB 中 90 MB だった。
+  - 公開範囲：
+    - 画面（CloudFront）は誰でも開けるが、ログインしないとチャットは使えない。
+    - S3 のバケットは一般公開を禁止しており、CloudFront からだけ読める。
+    - API（`POST /chat`）は Cognito のトークンがないと API Gateway で 401 になり、Lambda は呼ばれない。
+    - サインアップはできず、ログインできるのは `allowed_emails` に書いた 1 アドレスだけである。
+  - 構成：
+    - 画面の配信：`aws_cloudfront_distribution.website`、`aws_cloudfront_origin_access_control.website`
+    - 画面ファイルの保存：`aws_s3_bucket.website` と、`aws_s3_object`（index.html・config.js・assets）
+    - 利用者の認証：`aws_cognito_user_pool.chatbot`、`aws_cognito_user_pool_client.chatbot`、`aws_cognito_user.allowed`
+    - API の入口：`aws_api_gateway_rest_api.chatbot`、`aws_api_gateway_authorizer.cognito`、`aws_api_gateway_stage.prod` など
+    - アプリの処理：`aws_lambda_function.chat`、`aws_iam_role.chat_lambda`
+    - 回答の生成：`aws_iam_role_policy.chat_lambda_bedrock`（Bedrock の呼び出し権限。Bedrock 自体は Terraform では作らない）
+    - ログ：`aws_cloudwatch_log_group.chat_lambda`
+  - 月額試算（推論のみ）：
+    - 前提：利用者 100 人 × 1 日 10 回 × 20 日 = 20,000 回／月。1 回あたりは今回のログの入力 8・出力 261 トークンとした。
+    - 単価：Nova Lite（us-east-1、オンデマンド）入力 $0.06・出力 $0.24（100 万トークンあたり）。
+    - 計算：20,000 ×（8 × 0.06 + 261 × 0.24）÷ 1,000,000 ≒ $1.26／月
+    - 会話を続けると履歴が入力に足される。1 回の入力を 500 トークンと仮定すると、20,000 ×（500 × 0.06 + 261 × 0.24）÷ 1,000,000 ≒ $1.85／月になる。
+    - 費用のほとんどは出力トークンで決まる。Lambda・API Gateway・CloudFront・S3・CloudWatch Logs の料金は、この試算に含めていない。
+- AI ツールを使った箇所と、自分で確かめた範囲：answer.md の下書きと、コマンドの組み立てに Claude を使った。plan・apply・curl・ログの取得、画面でのログインと質問は自分で実行して結果を確かめた。
 - 気づき・疑問：
+  - 今回の質問は入力が短く、費用は出力の長さでほぼ決まった。実際の利用では、会話の履歴で入力が増えていく点を見込む必要がある。
+  - Lambda などの無料利用枠は試算に含めていない。
 
 ### 実装 の記録
 
